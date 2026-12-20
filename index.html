@@ -238,7 +238,6 @@
 </head>
 <body>
 
-  <!-- 1. CLOCK -->
   <div class="clock-section">
     <div>
       <span class="time" id="clock-time">--:--</span><span class="seconds" id="clock-sec">--</span>
@@ -246,13 +245,11 @@
     <div class="date" id="clock-date">Loading date...</div>
   </div>
 
-  <!-- 2. HKO WARNING SIGNALS -->
   <div class="warning-banner" id="warning-box">
     <span class="warning-label">HKO Warning</span>
     <span class="warning-text" id="warning-text">Checking signals...</span>
   </div>
 
-  <!-- 3. HKO WEATHER -->
   <div class="weather-section">
     <div class="weather-box">
       <div class="weather-loc">Tsuen Wan</div>
@@ -266,7 +263,6 @@
     </div>
   </div>
 
-  <!-- 4. KMB BUS ARRIVALS -->
   <div class="bus-section">
     <div class="bus-header">
       <span>Tsuen King Circuit Flyover</span>
@@ -319,61 +315,62 @@
   <div class="footer" id="last-updated">Syncing data...</div>
 
   <script>
-    // Helper: Fetch JSON via iOS 12.5-compatible SSL proxy with direct fallback
+    var HKO_BASE = "https://weather.gov.hk";
+    var KMB_BASE = "https://etabus.gov.hk";
+    var PROXY_BASE = "https://allorigins.win";
+
     function fetchJson(targetUrl, onSuccess, onError) {
       var sep = targetUrl.indexOf("?") === -1 ? "?" : "&";
       var freshUrl = targetUrl + sep + "_t=" + new Date().getTime();
-      var proxyUrl = "https://allorigins.win" + encodeURIComponent(freshUrl);
 
-      var xhr = new XMLHttpRequest();
-      xhr.open("GET", proxyUrl, true);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          if (xhr.status === 200 && xhr.responseText) {
+      var xhrDirect = new XMLHttpRequest();
+      xhrDirect.open("GET", freshUrl, true);
+      xhrDirect.onreadystatechange = function() {
+        if (xhrDirect.readyState === 4) {
+          if (xhrDirect.status === 200 && xhrDirect.responseText) {
             try {
-              var parsed = JSON.parse(xhr.responseText);
-              onSuccess(parsed);
+              onSuccess(JSON.parse(xhrDirect.responseText));
               return;
             } catch (e) {}
           }
-          // Fallback to direct connection if proxy fails
-          var xhrDirect = new XMLHttpRequest();
-          xhrDirect.open("GET", freshUrl, true);
-          xhrDirect.onreadystatechange = function() {
-            if (xhrDirect.readyState === 4) {
-              if (xhrDirect.status === 200 && xhrDirect.responseText) {
+          // Fallback to SSL proxy for older iOS 12.5
+          var xhrProxy = new XMLHttpRequest();
+          xhrProxy.open("GET", PROXY_BASE + encodeURIComponent(freshUrl), true);
+          xhrProxy.onreadystatechange = function() {
+            if (xhrProxy.readyState === 4) {
+              if (xhrProxy.status === 200 && xhrProxy.responseText) {
                 try {
-                  onSuccess(JSON.parse(xhrDirect.responseText));
-                } catch (e) {
+                  onSuccess(JSON.parse(xhrProxy.responseText));
+                } catch (e2) {
                   if (onError) onError("Parse error");
                 }
               } else {
-                if (onError) onError("HTTP " + xhrDirect.status);
+                if (onError) onError("HTTP " + xhrProxy.status);
               }
             }
           };
-          xhrDirect.send();
+          xhrProxy.send();
         }
       };
-      xhr.send();
+      xhrDirect.send();
     }
 
-    // --- 1. CLOCK LOGIC ---
+    // 1. CLOCK
     function updateClock() {
       var now = new Date();
       var hours = now.getHours();
       var mins = now.getMinutes();
       var secs = now.getSeconds();
 
-      hours = hours < 10 ? "0" + hours : hours;
-      mins = mins < 10 ? "0" + mins : mins;
-      secs = secs < 10 ? "0" + secs : secs;
+      hours = hours < 10 ? "0" + hours : "" + hours;
+      mins = mins < 10 ? "0" + mins : "" + mins;
+      secs = secs < 10 ? "0" + secs : "" + secs;
 
       document.getElementById("clock-time").innerHTML = hours + ":" + mins;
       document.getElementById("clock-sec").innerHTML = secs;
 
-      var days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-      var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      var days = new Array("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday");
+      var months = new Array("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec");
       var dateStr = days[now.getDay()] + ", " + now.getDate() + " " + months[now.getMonth()] + " " + now.getFullYear();
       document.getElementById("clock-date").innerHTML = dateStr;
     }
@@ -381,11 +378,11 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // --- 2. HKO WEATHER WARNING SUMMARY ---
+    // 2. HKO WARNING SIGNALS
     function fetchWarnings() {
-var api = "weather.gov.hk〈=en";
-fetchJson(api, function(data) {
-var activeWarnings = [];
+var url = HKO_BASE + "?dataType=warnsum〈=en";
+fetchJson(url, function(data) {
+var activeWarnings = new Array();
 for (var key in data) {
 if (data.hasOwnProperty(key) && data[key] && data[key].name) {
 var wText = data[key].name;
@@ -408,13 +405,19 @@ label.innerHTML = "No warning signals in force";
 document.getElementById("warning-text").innerHTML = "Signal error (" + err + ")";
 });
 }
-// --- 3. HKO CURRENT WEATHER REPORT ---
+// 3. HKO CURRENT WEATHER
 function fetchWeather() {
-var api = "weather.gov.hk〈=en";
-fetchJson(api, function(data) {
+var url = HKO_BASE + "?dataType=rhrread〈=en";
+fetchJson(url, function(data) {
 var temps = data.temperature.data;
-var humidity = (data.humidity && data.humidity.data && data.humidity.data[0]) ? data.humidity.data[0].value : "--";
-var uv = (data.uvindex && data.uvindex.data && data.uvindex.data[0]) ? data.uvindex.data[0].value : "0";
+var humidity = "--";
+if (data.humidity && data.humidity.data && data.humidity.data.length > 0) {
+humidity = data.humidity.data[0].value;
+}
+var uv = "0";
+if (data.uvindex && data.uvindex.data && data.uvindex.data.length > 0) {
+uv = data.uvindex.data[0].value;
+}
 for (var i = 0; i < temps.length; i++) {
 if (temps[i].place === "Tsuen Wan Shing Mun Valley" || temps[i].place === "Tsuen Wan Ho Koon") {
 document.getElementById("temp-tw").innerHTML = temps[i].value + "°C";
@@ -429,51 +432,42 @@ document.getElementById("hum-tm").innerHTML = "RH: " + humidity + "% | UV: " + u
 document.getElementById("hum-tw").innerHTML = "Weather error (" + err + ")";
 });
 }
-// --- 4. KMB BUS ETA LOGIC ---
-// Hardcoded Tsuen King Circuit Flyover KMB Stop IDs (both directions) so we don't have to download the huge 3MB stop list on an old iPhone!
-var kmbStopIds = ["6D97C84F1F884B24", "D5236262697F2599", "A4643E63C93E6E24", "49B7B28E93399B29"];
-var stopIdsVerified = false;
-var targetRoutes = [
+// 4. KMB BUS ETAs
+var kmbStopIds = new Array();
+var targetRoutes = new Array(
 { route: "58M", destMatch: "LEUNG KING", elementId: "eta-58M" },
 { route: "68A", destMatch: "LONG PING", elementId: "eta-68A" },
 { route: "234X", destMatch: "TSIM SHA TSUI", elementId: "eta-234X" }
-];
-function verifyStopIds(callback) {
-document.getElementById("bus-status").innerHTML = "Locating stop...";
-var api = "etabus.gov.hk";
-fetchJson(api, function(res) {
+);
+function findStopIds(callback) {
+document.getElementById("bus-status").innerHTML = "Finding stops...";
+fetchJson(KMB_BASE + "/stop", function(res) {
 if (res && res.data) {
-var found = [];
+kmbStopIds = new Array();
 for (var i = 0; i < res.data.length; i++) {
 var s = res.data[i];
 if (s.name_en && s.name_en.toUpperCase().indexOf("TSUEN KING CIRCUIT FLYOVER") !== -1) {
-found.push(s.stop);
+kmbStopIds.push(s.stop);
 }
 }
-if (found.length > 0) {
-kmbStopIds = found;
-}
-}
-stopIdsVerified = true;
 if (callback) callback();
-}, function() {
-stopIdsVerified = true;
-if (callback) callback();
+}
+}, function(err) {
+document.getElementById("bus-status").innerHTML = "Stop error (" + err + ")";
 });
 }
 function fetchBusEtas() {
-if (!stopIdsVerified) {
-verifyStopIds(fetchBusEtas);
+if (kmbStopIds.length === 0) {
+findStopIds(fetchBusEtas);
 return;
 }
 document.getElementById("bus-status").innerHTML = "Refreshing...";
-var allEtas = [];
+var allEtas = new Array();
 var completed = 0;
 var errors = 0;
 for (var i = 0; i < kmbStopIds.length; i++) {
 (function(stopId) {
-var api = "etabus.gov.hk" + stopId;
-fetchJson(api, function(res) {
+fetchJson(KMB_BASE + "/stop-eta/" + stopId, function(res) {
 if (res && res.data) {
 allEtas = allEtas.concat(res.data);
 }
@@ -495,7 +489,7 @@ function renderBusEtas(allEtas, errors) {
 var now = new Date();
 for (var r = 0; r < targetRoutes.length; r++) {
 var target = targetRoutes[r];
-var matches = [];
+var matches = new Array();
 for (var i = 0; i < allEtas.length; i++) {
 var item = allEtas[i];
 if (
@@ -512,7 +506,7 @@ matches.push(diffMins <= 0 ? 0 : diffMins);
 }
 }
 matches.sort(function(a, b) { return a - b; });
-var uniqueMins = [];
+var uniqueMins = new Array();
 for (var m = 0; m < matches.length; m++) {
 if (uniqueMins.indexOf(matches[m]) === -1) {
 uniqueMins.push(matches[m]);
@@ -523,18 +517,19 @@ if (uniqueMins.length === 0) {
 container.innerHTML = '--No bus scheduled';
 } else {
 var firstText = uniqueMins[0] === 0 ? "Arriving" : uniqueMins[0] + " min";
-var nextArr = [];
+var nextArr = new Array();
 if (uniqueMins.length > 1) nextArr.push(uniqueMins[1] + "m");
 if (uniqueMins.length > 2) nextArr.push(uniqueMins[2] + "m");
 var nextText = nextArr.length > 0 ? "Next: " + nextArr.join(", ") : "Last departure";
 container.innerHTML = '' + firstText + '' + nextText + '';
 }
 }
-var timeStr = (now.getHours() < 10 ? "0" : "") + now.getHours() + ":" + (now.getMinutes() < 10 ? "0" : "") + now.getMinutes() + ":" + (now.getSeconds() < 10 ? "0" : "") + now.getSeconds();
+var h = now.getHours() < 10 ? "0" + now.getHours() : "" + now.getHours();
+var m = now.getMinutes() < 10 ? "0" + now.getMinutes() : "" + now.getMinutes();
+var s = now.getSeconds() < 10 ? "0" + now.getSeconds() : "" + now.getSeconds();
 document.getElementById("bus-status").innerHTML = (errors === kmbStopIds.length) ? "Connection failed" : "Live";
-document.getElementById("last-updated").innerHTML = "Last synced at " + timeStr;
+document.getElementById("last-updated").innerHTML = "Last synced at " + h + ":" + m + ":" + s;
 }
-// Initial load & refresh timers
 fetchWarnings();
 fetchWeather();
 fetchBusEtas();
