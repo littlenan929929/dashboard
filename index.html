@@ -30,7 +30,6 @@
       justify-content: space-between;
     }
 
-    /* Section 1: Clock */
     .clock-section {
       text-align: center;
       padding-top: 4px;
@@ -61,7 +60,6 @@
       letter-spacing: 1px;
     }
 
-    /* Section 2: HKO Warning Signals */
     .warning-banner {
       background-color: #0d0d0d;
       border: 1px solid #222222;
@@ -101,7 +99,6 @@
       color: #ffaa00;
     }
 
-    /* Section 3: HKO Weather */
     .weather-section {
       display: -webkit-flex;
       display: flex;
@@ -140,7 +137,6 @@
       margin-top: 3px;
     }
 
-    /* Section 4: KMB Bus Arrivals */
     .bus-section {
       -webkit-flex: 1;
       flex: 1;
@@ -235,7 +231,7 @@
     .footer {
       text-align: center;
       font-size: 11px;
-      color: #444444;
+      color: #555555;
       padding-top: 2px;
     }
   </style>
@@ -277,7 +273,6 @@
       <span id="bus-status">Connecting...</span>
     </div>
 
-    <!-- 58M -->
     <div class="bus-card">
       <div class="bus-left">
         <div class="route-badge">58M</div>
@@ -292,7 +287,6 @@
       </div>
     </div>
 
-    <!-- 68A -->
     <div class="bus-card">
       <div class="bus-left">
         <div class="route-badge">68A</div>
@@ -307,7 +301,6 @@
       </div>
     </div>
 
-    <!-- 234X -->
     <div class="bus-card">
       <div class="bus-left">
         <div class="route-badge">234X</div>
@@ -326,6 +319,45 @@
   <div class="footer" id="last-updated">Syncing data...</div>
 
   <script>
+    // Helper: Fetch JSON via iOS 12.5-compatible SSL proxy with direct fallback
+    function fetchJson(targetUrl, onSuccess, onError) {
+      var sep = targetUrl.indexOf("?") === -1 ? "?" : "&";
+      var freshUrl = targetUrl + sep + "_t=" + new Date().getTime();
+      var proxyUrl = "https://allorigins.win" + encodeURIComponent(freshUrl);
+
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", proxyUrl, true);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200 && xhr.responseText) {
+            try {
+              var parsed = JSON.parse(xhr.responseText);
+              onSuccess(parsed);
+              return;
+            } catch (e) {}
+          }
+          // Fallback to direct connection if proxy fails
+          var xhrDirect = new XMLHttpRequest();
+          xhrDirect.open("GET", freshUrl, true);
+          xhrDirect.onreadystatechange = function() {
+            if (xhrDirect.readyState === 4) {
+              if (xhrDirect.status === 200 && xhrDirect.responseText) {
+                try {
+                  onSuccess(JSON.parse(xhrDirect.responseText));
+                } catch (e) {
+                  if (onError) onError("Parse error");
+                }
+              } else {
+                if (onError) onError("HTTP " + xhrDirect.status);
+              }
+            }
+          };
+          xhrDirect.send();
+        }
+      };
+      xhr.send();
+    }
+
     // --- 1. CLOCK LOGIC ---
     function updateClock() {
       var now = new Date();
@@ -351,49 +383,35 @@
 
     // --- 2. HKO WEATHER WARNING SUMMARY ---
     function fetchWarnings() {
-      var xhr = new XMLHttpRequest();
-      var url = "https://weather.gov.hk" + new Date().getTime();
-      xhr.open("GET", url, true);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4 && xhr.status === 200) {
-          try {
-            var data = JSON.parse(xhr.responseText);
-            var activeWarnings = [];
-            for (var key in data) {
-              if (data.hasOwnProperty(key) && data[key] && data[key].name) {
-                var wText = data[key].name;
-                if (data[key].type && wText.indexOf(data[key].type) === -1) {
-                  wText += " (" + data[key].type + ")";
-                }
-                activeWarnings.push(wText);
-              }
-            }
-
-            var box = document.getElementById("warning-box");
-            var label = document.getElementById("warning-text");
-            if (activeWarnings.length > 0) {
-              box.className = "warning-banner active";
-              label.innerHTML = activeWarnings.join(" • ");
-            } else {
-              box.className = "warning-banner";
-              label.innerHTML = "No warning signals in force";
+var api = "weather.gov.hk〈=en";
+fetchJson(api, function(data) {
+var activeWarnings = [];
+for (var key in data) {
+if (data.hasOwnProperty(key) && data[key] && data[key].name) {
+var wText = data[key].name;
+if (data[key].type && wText.indexOf(data[key].type) === -1) {
+wText += " (" + data[key].type + ")";
 }
-} catch (e) {
-document.getElementById("warning-text").innerHTML = "Signal unavailable";
+activeWarnings.push(wText);
 }
 }
-};
-xhr.send();
+var box = document.getElementById("warning-box");
+var label = document.getElementById("warning-text");
+if (activeWarnings.length > 0) {
+box.className = "warning-banner active";
+label.innerHTML = activeWarnings.join(" • ");
+} else {
+box.className = "warning-banner";
+label.innerHTML = "No warning signals in force";
+}
+}, function(err) {
+document.getElementById("warning-text").innerHTML = "Signal error (" + err + ")";
+});
 }
 // --- 3. HKO CURRENT WEATHER REPORT ---
 function fetchWeather() {
-var xhr = new XMLHttpRequest();
-var url = "weather.gov.hk〈=en&t=" + new Date().getTime();
-xhr.open("GET", url, true);
-xhr.onreadystatechange = function() {
-if (xhr.readyState === 4 && xhr.status === 200) {
-try {
-var data = JSON.parse(xhr.responseText);
+var api = "weather.gov.hk〈=en";
+fetchJson(api, function(data) {
 var temps = data.temperature.data;
 var humidity = (data.humidity && data.humidity.data && data.humidity.data[0]) ? data.humidity.data[0].value : "--";
 var uv = (data.uvindex && data.uvindex.data && data.uvindex.data[0]) ? data.uvindex.data[0].value : "0";
@@ -407,77 +425,73 @@ document.getElementById("temp-tm").innerHTML = temps[i].value + "°C";
 }
 document.getElementById("hum-tw").innerHTML = "RH: " + humidity + "% | UV: " + uv;
 document.getElementById("hum-tm").innerHTML = "RH: " + humidity + "% | UV: " + uv;
-} catch (e) {}
-}
-};
-xhr.send();
+}, function(err) {
+document.getElementById("hum-tw").innerHTML = "Weather error (" + err + ")";
+});
 }
 // --- 4. KMB BUS ETA LOGIC ---
-var kmbStopIds = [];
+// Hardcoded Tsuen King Circuit Flyover KMB Stop IDs (both directions) so we don't have to download the huge 3MB stop list on an old iPhone!
+var kmbStopIds = ["6D97C84F1F884B24", "D5236262697F2599", "A4643E63C93E6E24", "49B7B28E93399B29"];
+var stopIdsVerified = false;
 var targetRoutes = [
 { route: "58M", destMatch: "LEUNG KING", elementId: "eta-58M" },
 { route: "68A", destMatch: "LONG PING", elementId: "eta-68A" },
 { route: "234X", destMatch: "TSIM SHA TSUI", elementId: "eta-234X" }
 ];
-function findStopIds(callback) {
-document.getElementById("bus-status").innerHTML = "Finding stops...";
-var xhr = new XMLHttpRequest();
-xhr.open("GET", "https://data.etabus.gov.hk/v1/transport/kmb/stop", true);
-xhr.onreadystatechange = function() {
-if (xhr.readyState === 4) {
-if (xhr.status === 200) {
-try {
-var res = JSON.parse(xhr.responseText);
-var stops = res.data;
-kmbStopIds = [];
-for (var i = 0; i < stops.length; i++) {
-if (stops[i].name_en && stops[i].name_en.toUpperCase().indexOf("TSUEN KING CIRCUIT FLYOVER") !== -1) {
-kmbStopIds.push(stops[i].stop);
+function verifyStopIds(callback) {
+document.getElementById("bus-status").innerHTML = "Locating stop...";
+var api = "etabus.gov.hk";
+fetchJson(api, function(res) {
+if (res && res.data) {
+var found = [];
+for (var i = 0; i < res.data.length; i++) {
+var s = res.data[i];
+if (s.name_en && s.name_en.toUpperCase().indexOf("TSUEN KING CIRCUIT FLYOVER") !== -1) {
+found.push(s.stop);
 }
 }
+if (found.length > 0) {
+kmbStopIds = found;
+}
+}
+stopIdsVerified = true;
 if (callback) callback();
-} catch (e) {
-document.getElementById("bus-status").innerHTML = "Stop parse error";
-}
-} else {
-document.getElementById("bus-status").innerHTML = "API Error " + xhr.status;
-}
-}
-};
-xhr.send();
+}, function() {
+stopIdsVerified = true;
+if (callback) callback();
+});
 }
 function fetchBusEtas() {
-if (kmbStopIds.length === 0) {
-findStopIds(fetchBusEtas);
+if (!stopIdsVerified) {
+verifyStopIds(fetchBusEtas);
 return;
 }
 document.getElementById("bus-status").innerHTML = "Refreshing...";
 var allEtas = [];
 var completed = 0;
+var errors = 0;
 for (var i = 0; i < kmbStopIds.length; i++) {
 (function(stopId) {
-var xhr = new XMLHttpRequest();
-var url = "https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/" + stopId + "?t=" + new Date().getTime();
-xhr.open("GET", url, true);
-xhr.onreadystatechange = function() {
-if (xhr.readyState === 4) {
-if (xhr.status === 200) {
-try {
-var res = JSON.parse(xhr.responseText);
+var api = "etabus.gov.hk" + stopId;
+fetchJson(api, function(res) {
+if (res && res.data) {
 allEtas = allEtas.concat(res.data);
-} catch (e) {}
 }
 completed++;
 if (completed === kmbStopIds.length) {
-renderBusEtas(allEtas);
+renderBusEtas(allEtas, errors);
 }
+}, function() {
+errors++;
+completed++;
+if (completed === kmbStopIds.length) {
+renderBusEtas(allEtas, errors);
 }
-};
-xhr.send();
+});
 })(kmbStopIds[i]);
 }
 }
-function renderBusEtas(allEtas) {
+function renderBusEtas(allEtas, errors) {
 var now = new Date();
 for (var r = 0; r < targetRoutes.length; r++) {
 var target = targetRoutes[r];
@@ -506,7 +520,7 @@ uniqueMins.push(matches[m]);
 }
 var container = document.getElementById(target.elementId);
 if (uniqueMins.length === 0) {
-container.innerHTML = '--No scheduled bus';
+container.innerHTML = '--No bus scheduled';
 } else {
 var firstText = uniqueMins[0] === 0 ? "Arriving" : uniqueMins[0] + " min";
 var nextArr = [];
@@ -517,13 +531,13 @@ container.innerHTML = '' + firstText + '' + nextText + '';
 }
 }
 var timeStr = (now.getHours() < 10 ? "0" : "") + now.getHours() + ":" + (now.getMinutes() < 10 ? "0" : "") + now.getMinutes() + ":" + (now.getSeconds() < 10 ? "0" : "") + now.getSeconds();
-document.getElementById("bus-status").innerHTML = "Live";
+document.getElementById("bus-status").innerHTML = (errors === kmbStopIds.length) ? "Connection failed" : "Live";
 document.getElementById("last-updated").innerHTML = "Last synced at " + timeStr;
 }
 // Initial load & refresh timers
 fetchWarnings();
 fetchWeather();
 fetchBusEtas();
-setInterval(fetchWarnings, 120000); // Refresh HKO warnings every 2 mins
-setInterval(fetchWeather, 600000);  // Refresh HKO weather every 10 mins
-setInterval(fetchBusEtas, 30000);   // Refresh KMB ETAs every 30 secs
+setInterval(fetchWarnings, 120000);
+setInterval(fetchWeather, 600000);
+setInterval(fetchBusEtas, 30000);
