@@ -81,7 +81,7 @@
     .eta-main { font-size: 22px; font-weight: 700; color: #fc0; }
     .eta-main span { font-size: 13px; font-weight: 400; color: #aaa; }
     .eta-next { font-size: 12px; color: #777; margin-top: 2px; }
-    .footer { text-align: center; font-size: 11px; color: #555; padding-top: 4px; }
+    .footer { text-align: center; font-size: 11px; color: #666; padding-top: 4px; }
   </style>
 </head>
 <body>
@@ -115,7 +115,7 @@
   <div class="bus-section">
     <div class="bus-header">
       <span>Tsuen King Circuit Flyover</span>
-      <span id="bus-status">Updating...</span>
+      <span id="bus-status" onclick="forceRefresh()">Updating...</span>
     </div>
     <div class="bus-card">
       <div class="bus-left"><div class="route-badge">58M</div><div><div class="route-dest">Leung King Estate</div><div class="route-sub">Westbound</div></div></div>
@@ -131,9 +131,12 @@
     </div>
   </div>
 
-  <div class="footer" id="last-updated">Syncing data...</div>
+  <div class="footer" id="last-updated" onclick="forceRefresh()">Syncing data...</div>
 
   <script>
+    // Optional: set if direct XHR fails due to CORS (e.g. "https://your-proxy.example/?url=")
+    var CORS_PROXY = "";
+
     function pad(n) { return n < 10 ? "0" + n : "" + n; }
 
     function updateClock() {
@@ -146,23 +149,91 @@
         days[now.getDay()] + ", " + now.getDate() + " " + months[now.getMonth()] + " " + now.getFullYear();
     }
 
+    function buildUrl(url) {
+      if (!CORS_PROXY) return url;
+      return CORS_PROXY + encodeURIComponent(url);
+    }
+
     function xhrGet(url, onSuccess, onError) {
       var xhr = new XMLHttpRequest();
-      xhr.open("GET", url, true);
-      xhr.timeout = 12000;
+      xhr.open("GET", buildUrl(url), true);
+      xhr.timeout = 15000;
       xhr.onreadystatechange = function () {
         if (xhr.readyState === 4) {
-          if (xhr.status === 200) {
-            try { onSuccess(JSON.parse(xhr.responseText)); }
-            catch (e) { if (onError) onError("JSON parse error"); }
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              var text = xhr.responseText || "";
+              onSuccess(JSON.parse(text));
+            } catch (e) {
+              if (onError) onError("JSON parse");
+            }
           } else if (onError) {
-            onError("HTTP " + xhr.status);
+            onError("HTTP " + (xhr.status || 0));
           }
         }
       };
       xhr.ontimeout = function () { if (onError) onError("Timeout"); };
-      xhr.onerror = function () { if (onError) onError("Network/CORS error"); };
-      xhr.send();
+      xhr.onerror = function () { if (onError) onError("Network/CORS"); };
+      try { xhr.send(); } catch (e) { if (onError) onError("Send err"); }
     }
 
     var HKO_RHR_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=en";
+    var HKO_WARN_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=en";
+
+    function iconCodeToGlyph(code) {
+      var n = parseInt(code, 10);
+      if (n >= 50 && n <= 52) return "☀️";
+      if (n >= 53 && n <= 54) return "⛅";
+      if (n >= 60 && n <= 61) return "☁️";
+      if (n >= 62 && n <= 64) return "🌧️";
+      if (n === 65) return "⛈️";
+      if (n >= 70 && n <= 77) return "🌙";
+      if (n >= 80 && n <= 85) return "💨";
+      return "🌡️";
+    }
+
+    function classifyWarning(key, code) {
+      var k = (key || "").toUpperCase();
+      var c = (code || "").toUpperCase();
+      if (k === "WTCSGNL" || c.indexOf("TC") === 0) return "warn-tc";
+      if (k === "WRAIN" || c.indexOf("WRAIN") === 0) return "warn-rain";
+      return "warn-alert";
+    }
+
+    function renderWarnings(warnData) {
+      var bar = document.getElementById("warnings-bar");
+      var keys = [];
+      if (warnData && typeof warnData === "object") {
+        for (var k in warnData) {
+          if (warnData.hasOwnProperty(k) && warnData[k] && warnData[k].name) {
+            keys.push(k);
+          }
+        }
+      }
+      if (!keys.length) {
+        bar.innerHTML = '<span class="warn-pill warn-none">No Active Warnings</span>';
+        return;
+      }
+      var html = "";
+      for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        var item = warnData[key];
+        var cls = classifyWarning(key, item.code);
+        var label = item.name + (item.code ? " (" + item.code + ")" : "");
+        html += '<span class="warn-pill ' + cls + '">' + label + "</span>";
+      }
+      bar.innerHTML = html;
+    }
+
+    function fetchWeatherAndWarnings() {
+      xhrGet(HKO_RHR_URL, function (data) {
+        var temps = (data.temperature && data.temperature.data) || [];
+        var humList = (data.humidity && data.humidity.data) || [];
+        var humidity = humList.length ? humList[0].value : "--";
+        for (var i = 0; i < temps.length; i++) {
+          var place = temps[i].place || "";
+          if (place.indexOf("Tsuen Wan") !== -1) {
+            document.getElementById("temp-tw").innerHTML = temps[i].value + "°C";
+          }
+          if (place === "Tuen Mun") {
+            document.getElementById("temp-tm").innerHTML = temps[i
