@@ -81,7 +81,7 @@
     .eta-main { font-size: 22px; font-weight: 700; color: #fc0; }
     .eta-main span { font-size: 13px; font-weight: 400; color: #aaa; }
     .eta-next { font-size: 12px; color: #777; margin-top: 2px; }
-    .footer { text-align: center; font-size: 11px; color: #666; padding-top: 4px; }
+    .footer { text-align: center; font-size: 11px; color: #777; padding-top: 4px; }
   </style>
 </head>
 <body>
@@ -134,8 +134,10 @@
   <div class="footer" id="last-updated" onclick="forceRefresh()">Syncing data...</div>
 
   <script>
-    // Optional: set if direct XHR fails due to CORS (e.g. "https://your-proxy.example/?url=")
+    // Set to your relay URL if direct browser calls fail, e.g. "https://my-relay.example/proxy?url="
     var CORS_PROXY = "";
+    // Optional: put known 16-char KMB stop IDs here to skip the huge /stop download
+    var STOP_IDS_OVERRIDE = [];
 
     function pad(n) { return n < 10 ? "0" + n : "" + n; }
 
@@ -154,27 +156,57 @@
       return CORS_PROXY + encodeURIComponent(url);
     }
 
-    function xhrGet(url, onSuccess, onError) {
+    function fetchJson(url, onSuccess, onError) {
+      var settled = false;
+      function fail(msg) {
+        if (settled) return;
+        settled = true;
+        if (onError) onError(msg);
+      }
+      function ok(data) {
+        if (settled) return;
+        settled = true;
+        onSuccess(data);
+      }
+
+      var target = buildUrl(url);
+      if (window.fetch) {
+        var timer = setTimeout(function () { fail("Timeout"); }, 15000);
+        fetch(target, { cache: "no-store" })
+          .then(function (resp) {
+            clearTimeout(timer);
+            if (!resp.ok) { fail("HTTP " + resp.status); return null; }
+            return resp.text();
+          })
+          .then(function (txt) {
+            if (txt == null) return;
+            try { ok(JSON.parse(txt)); } catch (e) { fail("JSON parse"); }
+          })
+          .catch(function () {
+            clearTimeout(timer);
+            xhrFallback(target, ok, fail);
+          });
+      } else {
+        xhrFallback(target, ok, fail);
+      }
+    }
+
+    function xhrFallback(target, ok, fail) {
       var xhr = new XMLHttpRequest();
-      xhr.open("GET", buildUrl(url), true);
+      xhr.open("GET", target, true);
       xhr.timeout = 15000;
       xhr.onreadystatechange = function () {
         if (xhr.readyState === 4) {
           if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              var text = xhr.responseText || "";
-              onSuccess(JSON.parse(text));
-            } catch (e) {
-              if (onError) onError("JSON parse");
-            }
-          } else if (onError) {
-            onError("HTTP " + (xhr.status || 0));
+            try { ok(JSON.parse(xhr.responseText || "{}")); } catch (e) { fail("JSON parse"); }
+          } else {
+            fail("HTTP " + (xhr.status || 0));
           }
         }
       };
-      xhr.ontimeout = function () { if (onError) onError("Timeout"); };
-      xhr.onerror = function () { if (onError) onError("Network/CORS"); };
-      try { xhr.send(); } catch (e) { if (onError) onError("Send err"); }
+      xhr.ontimeout = function () { fail("Timeout"); };
+      xhr.onerror = function () { fail("Blocked/CORS"); };
+      try { xhr.send(); } catch (e) { fail("Send err"); }
     }
 
     var HKO_RHR_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=en";
@@ -226,7 +258,8 @@
     }
 
     function fetchWeatherAndWarnings() {
-      xhrGet(HKO_RHR_URL, function (data) {
+      var proto = location.protocol === "file:" ? "file:// (use HTTP) · " : "";
+      fetchJson(HKO_RHR_URL, function (data) {
         var temps = (data.temperature && data.temperature.data) || [];
         var humList = (data.humidity && data.humidity.data) || [];
         var humidity = humList.length ? humList[0].value : "--";
@@ -236,4 +269,147 @@
             document.getElementById("temp-tw").innerHTML = temps[i].value + "°C";
           }
           if (place === "Tuen Mun") {
-            document.getElementById("temp-tm").innerHTML = temps[i
+            document.getElementById("temp-tm").innerHTML = temps[i].value + "°C";
+          }
+        }
+        document.getElementById("hum-tw").innerHTML = "RH: " + humidity + "%";
+        document.getElementById("hum-tm").innerHTML = "RH: " + humidity + "%";
+
+        var icons = data.icon || [];
+        if (icons.length) {
+          document.getElementById("wx-icon").innerHTML = iconCodeToGlyph(icons[0]);
+          document.getElementById("wx-code").innerHTML = "Code: " + icons[0];
+        }
+        document.getElementById("last-updated").innerHTML = proto + "Wx OK · " + new Date().toLocaleTimeString() + " (tap)";
+      }, function (err) {
+        document.getElementById("last-updated").innerHTML = proto + "Wx err: " + err + " (tap)";
+      });
+
+      fetchJson(HKO_WARN_URL, function (warnData) {
+        renderWarnings(warnData);
+      }, function (err) {
+        document.getElementById("warnings-bar").innerHTML =
+          '<span class="warn-pill warn-none">Warn err: ' + err + "</span>";
+      });
+    }
+
+    var targetRoutes = [
+      { route: "58M", destMatch: "LEUNG KING", elementId: "eta-58M" },
+      { route: "68A", destMatch: "LONG PING", elementId: "eta-68A" },
+      { route: "234X", destMatch: "TSIM SHA TSUI", elementId: "eta-234X" }
+    ];
+
+    var cachedStopIds = null;
+
+    function findStopIds(done) {
+      if (STOP_IDS_OVERRIDE && STOP_IDS_OVERRIDE.length) {
+        done(STOP_IDS_OVERRIDE);
+        return;
+      }
+      if (cachedStopIds && cachedStopIds.length) {
+        done(cachedStopIds);
+        return;
+      }
+      fetchJson("https://data.etabus.gov.hk/v1/transport/kmb/stop", function (res) {
+        var stops = res.data || [];
+        var ids = [];
+        for (var i = 0; i < stops.length; i++) {
+          if (stops[i].name_en && stops[i].name_en.toUpperCase().indexOf("TSUEN KING CIRCUIT FLYOVER") !== -1) {
+            ids.push(stops[i].stop);
+          }
+        }
+        cachedStopIds = ids;
+        done(ids);
+      }, function (err) {
+        document.getElementById("bus-status").innerHTML = "Stop err: " + err;
+      });
+    }
+
+    function parseEtaMs(etaStr) {
+      if (!etaStr) return NaN;
+      var t = Date.parse(etaStr);
+      return isNaN(t) ? NaN : t;
+    }
+
+    function renderEtaCard(elId, etas) {
+      var el = document.getElementById(elId);
+      if (!etas || !etas.length) {
+        el.innerHTML = '<div class="eta-main">--</div><div class="eta-next">No ETA</div>';
+        return;
+      }
+      var nowMs = Date.now();
+      var mins = [];
+      for (var i = 0; i < etas.length; i++) {
+        var t = parseEtaMs(etas[i].eta);
+        if (isNaN(t)) continue;
+        var diff = Math.round((t - nowMs) / 60000);
+        if (diff >= 0) mins.push(diff);
+      }
+      mins.sort(function (a, b) { return a - b; });
+      if (!mins.length) {
+        el.innerHTML = '<div class="eta-main">--</div><div class="eta-next">Departed</div>';
+        return;
+      }
+      var first = mins[0] === 0 ? "Arr" : mins[0] + " <span>min</span>";
+      var nextText = mins.length > 1 ? "Next: " + mins[1] + " min" : "";
+      el.innerHTML = '<div class="eta-main">' + first + '</div><div class="eta-next">' + nextText + '</div>';
+    }
+
+    function fetchBusEtasForStops(stopIds) {
+      var buckets = { "58M": [], "68A": [], "234X": [] };
+      var pending = stopIds.length;
+      var okCount = 0;
+      var lastErr = "";
+      if (!pending) {
+        document.getElementById("bus-status").innerHTML = "Stop not found";
+        return;
+      }
+      for (var i = 0; i < stopIds.length; i++) {
+        fetchJson("https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/" + stopIds[i], function (res) {
+          okCount++;
+          var rows = res.data || [];
+          for (var r = 0; r < targetRoutes.length; r++) {
+            var cfg = targetRoutes[r];
+            for (var j = 0; j < rows.length; j++) {
+              var dest = (rows[j].dest_en || "").toUpperCase();
+              if (rows[j].route === cfg.route && dest.indexOf(cfg.destMatch) !== -1) {
+                buckets[cfg.route].push(rows[j]);
+              }
+            }
+          }
+          pending--;
+          if (pending === 0) {
+            for (var k = 0; k < targetRoutes.length; k++) {
+              var cfg2 = targetRoutes[k];
+              renderEtaCard(cfg2.elementId, buckets[cfg2.route]);
+            }
+            document.getElementById("bus-status").innerHTML = okCount > 0 ? "Live" : "ETA err: " + lastErr;
+          }
+        }, function (err) {
+          lastErr = err;
+          pending--;
+          if (pending === 0 && okCount === 0) {
+            document.getElementById("bus-status").innerHTML = "ETA err: " + err;
+          }
+        });
+      }
+    }
+
+    function refreshAll() {
+      fetchWeatherAndWarnings();
+      findStopIds(function (ids) { fetchBusEtasForStops(ids); });
+    }
+
+    function forceRefresh() {
+      cachedStopIds = null;
+      document.getElementById("bus-status").innerHTML = "Updating...";
+      refreshAll();
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+    refreshAll();
+    setInterval(refreshAll, 60000);
+  </script>
+</body>
+</html>
