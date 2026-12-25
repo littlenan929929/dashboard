@@ -12,25 +12,69 @@
     body {
       background-color: #000; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
-      padding: 20px 18px; height: 100vh;
+      padding: 18px 16px; min-height: 100vh;
       display: -webkit-flex; display: flex;
       -webkit-flex-direction: column; flex-direction: column;
       -webkit-justify-content: space-between; justify-content: space-between;
     }
-    .clock-section { text-align: center; padding: 8px 0 12px; border-bottom: 1px solid #222; }
-    .time { font-size: 64px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
-    .seconds { font-size: 26px; color: #888; margin-left: 4px; }
-    .date { font-size: 16px; color: #999; margin-top: 6px; text-transform: uppercase; letter-spacing: 1px; }
-    .weather-section { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #222; }
-    .weather-box { width: 48%; background: #0d0d0d; border: 1px solid #222; border-radius: 12px; padding: 12px 14px; text-align: center; }
-    .weather-loc { font-size: 13px; color: #888; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
-    .weather-temp { font-size: 32px; font-weight: 600; color: #4da6ff; }
-    .weather-humidity { font-size: 12px; color: #666; margin-top: 4px; }
-    .bus-section { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; padding-top: 10px; }
-    .bus-header { font-size: 12px; color: #777; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }
-    .bus-card { background: #0d0d0d; border: 1px solid #222; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: space-between; justify-content: space-between; }
+    .clock-section { text-align: center; padding: 6px 0 10px; border-bottom: 1px solid #222; }
+    .time { font-size: 62px; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+    .seconds { font-size: 24px; color: #888; margin-left: 4px; }
+    .date { font-size: 15px; color: #999; margin-top: 6px; text-transform: uppercase; letter-spacing: 1px; }
+
+    .weather-section {
+      display: -webkit-flex; display: flex;
+      -webkit-justify-content: space-between; justify-content: space-between;
+      padding: 12px 0 8px;
+    }
+    .weather-box {
+      background: #0d0d0d; border: 1px solid #222; border-radius: 12px;
+      padding: 10px 10px; text-align: center; width: 37%;
+    }
+    .weather-cond-box { width: 22%; min-width: 74px; }
+    .weather-loc { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 4px; }
+    .weather-temp { font-size: 30px; font-weight: 600; color: #4da6ff; }
+    .weather-icon { font-size: 28px; line-height: 1.15; margin-top: 2px; }
+    .weather-humidity { font-size: 11px; color: #777; margin-top: 4px; }
+
+    .warnings-bar {
+      display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+      padding: 4px 0 12px; border-bottom: 1px solid #222;
+    }
+    .warn-pill {
+      font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      letter-spacing: 0.4px; border: 1px solid #333; background: #141414; color: #ddd;
+      margin: 0 6px 6px 0;
+    }
+    .warn-none { color: #777; border-color: #222; background: #0a0a0a; }
+    .warn-tc { background: #5a1212; border-color: #d9383a; color: #ffd6d6; }
+    .warn-rain { background: #4a3500; border-color: #f5b700; color: #fff1b8; }
+    .warn-alert { background: #102a43; border-color: #4da6ff; color: #d6ecff; }
+
+    .bus-section {
+      -webkit-flex: 1; flex: 1;
+      display: -webkit-flex; display: flex;
+      -webkit-flex-direction: column; flex-direction: column;
+      -webkit-justify-content: center; justify-content: center;
+      padding-top: 10px;
+    }
+    .bus-header {
+      font-size: 12px; color: #777; text-transform: uppercase; letter-spacing: 0.8px;
+      margin-bottom: 10px; display: -webkit-flex; display: flex;
+      -webkit-justify-content: space-between; justify-content: space-between;
+    }
+    .bus-card {
+      background: #0d0d0d; border: 1px solid #222; border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 10px;
+      display: -webkit-flex; display: flex;
+      -webkit-align-items: center; align-items: center;
+      -webkit-justify-content: space-between; justify-content: space-between;
+    }
     .bus-left { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-    .route-badge { background: #c8102e; color: #fff; font-size: 20px; font-weight: 700; padding: 6px 10px; border-radius: 8px; min-width: 68px; text-align: center; margin-right: 12px; }
+    .route-badge {
+      background: #c8102e; color: #fff; font-size: 20px; font-weight: 700;
+      padding: 6px 10px; border-radius: 8px; min-width: 68px; text-align: center; margin-right: 12px;
+    }
     .route-dest { font-size: 15px; font-weight: 600; color: #eee; }
     .route-sub { font-size: 12px; color: #777; margin-top: 2px; }
     .bus-etas { text-align: right; }
@@ -57,6 +101,15 @@
       <div class="weather-temp" id="temp-tm">--°C</div>
       <div class="weather-humidity" id="hum-tm">RH: --%</div>
     </div>
+    <div class="weather-box weather-cond-box">
+      <div class="weather-loc">Condition</div>
+      <div class="weather-icon" id="wx-icon" aria-label="Weather condition">--</div>
+      <div class="weather-humidity" id="wx-code">Code: --</div>
+    </div>
+  </div>
+
+  <div class="warnings-bar" id="warnings-bar">
+    <span class="warn-pill warn-none">No Active Warnings</span>
   </div>
 
   <div class="bus-section">
@@ -112,118 +165,4 @@
       xhr.send();
     }
 
-    // Replace HKO_API_URL with the current-weather JSON endpoint from HKO Open Data API docs
-    var HKO_API_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=en";
-
-    function fetchWeather() {
-      xhrGet(HKO_API_URL, function (data) {
-        var temps = (data.temperature && data.temperature.data) || [];
-        var humList = (data.humidity && data.humidity.data) || [];
-        var humidity = humList.length ? humList[0].value : "--";
-        for (var i = 0; i < temps.length; i++) {
-          var place = temps[i].place || "";
-          if (place.indexOf("Tsuen Wan") !== -1) {
-            document.getElementById("temp-tw").innerHTML = temps[i].value + "°C";
-          }
-          if (place === "Tuen Mun") {
-            document.getElementById("temp-tm").innerHTML = temps[i].value + "°C";
-          }
-        }
-        document.getElementById("hum-tw").innerHTML = "RH: " + humidity + "%";
-        document.getElementById("hum-tm").innerHTML = "RH: " + humidity + "%";
-        document.getElementById("last-updated").innerHTML = "Updated " + new Date().toLocaleTimeString();
-      }, function (err) {
-        document.getElementById("last-updated").innerHTML = "Weather error: " + err;
-      });
-    }
-
-    var targetRoutes = [
-      { route: "58M", destMatch: "LEUNG KING", elementId: "eta-58M" },
-      { route: "68A", destMatch: "LONG PING", elementId: "eta-68A" },
-      { route: "234X", destMatch: "TSIM SHA TSUI", elementId: "eta-234X" }
-    ];
-
-    function findStopIds(done) {
-      xhrGet("https://data.etabus.gov.hk/v1/transport/kmb/stop", function (res) {
-        var stops = res.data || [];
-        var ids = [];
-        for (var i = 0; i < stops.length; i++) {
-          if (stops[i].name_en && stops[i].name_en.toUpperCase().indexOf("TSUEN KING CIRCUIT FLYOVER") !== -1) {
-            ids.push(stops[i].stop);
-          }
-        }
-        done(ids);
-      }, function (err) {
-        document.getElementById("bus-status").innerHTML = "Stop err: " + err;
-      });
-    }
-
-    function renderEtaCard(elId, etas) {
-      var el = document.getElementById(elId);
-      if (!etas || !etas.length) {
-        el.innerHTML = '<div class="eta-main">--</div><div class="eta-next">No ETA</div>';
-        return;
-      }
-      var nowMs = Date.now();
-      var mins = [];
-      for (var i = 0; i < etas.length; i++) {
-        if (!etas[i].eta) continue;
-        var diff = Math.round((new Date(etas[i].eta).getTime() - nowMs) / 60000);
-        if (diff >= 0) mins.push(diff);
-      }
-      if (!mins.length) {
-        el.innerHTML = '<div class="eta-main">--</div><div class="eta-next">Departed</div>';
-        return;
-      }
-      var first = mins[0] === 0 ? "Arr" : mins[0] + " <span>min</span>";
-      var nextText = mins.length > 1 ? "Next: " + mins[1] + " min" : "";
-      el.innerHTML = '<div class="eta-main">' + first + '</div><div class="eta-next">' + nextText + '</div>';
-    }
-
-    function fetchBusEtasForStops(stopIds) {
-      var buckets = { "58M": [], "68A": [], "234X": [] };
-      var pending = stopIds.length;
-      if (!pending) {
-        document.getElementById("bus-status").innerHTML = "Stop not found";
-        return;
-      }
-      for (var i = 0; i < stopIds.length; i++) {
-        xhrGet("https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/" + stopIds[i], function (res) {
-          var rows = res.data || [];
-          for (var r = 0; r < targetRoutes.length; r++) {
-            var cfg = targetRoutes[r];
-            for (var j = 0; j < rows.length; j++) {
-              var dest = (rows[j].dest_en || "").toUpperCase();
-              if (rows[j].route === cfg.route && dest.indexOf(cfg.destMatch) !== -1) {
-                buckets[cfg.route].push(rows[j]);
-              }
-            }
-          }
-          pending--;
-          if (pending === 0) {
-            for (var k = 0; k < targetRoutes.length; k++) {
-              var cfg2 = targetRoutes[k];
-              buckets[cfg2.route].sort(function (a, b) { return new Date(a.eta) - new Date(b.eta); });
-              renderEtaCard(cfg2.elementId, buckets[cfg2.route]);
-            }
-            document.getElementById("bus-status").innerHTML = "Live";
-          }
-        }, function (err) {
-          pending--;
-          document.getElementById("bus-status").innerHTML = "ETA err: " + err;
-        });
-      }
-    }
-
-    function refreshAll() {
-      fetchWeather();
-      findStopIds(function (ids) { fetchBusEtasForStops(ids); });
-    }
-
-    updateClock();
-    setInterval(updateClock, 1000);
-    refreshAll();
-    setInterval(refreshAll, 60000);
-  </script>
-</body>
-</html>
+    var HKO_RHR_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=en";
